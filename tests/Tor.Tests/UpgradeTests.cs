@@ -86,6 +86,17 @@ public class UpgradeTests
     }
 
     [Fact]
+    public void Settings_of_1_0_0_load_unchanged()
+    {
+        // 1.0.0 read the same fifteen keys as 0.1.0-preview.1, with the same defaults; 1.1.0 adds none and removes none
+        Preview1_settings_load_unchanged();
+        Assert.Equal(
+            ["AllowAdministratorMapping", "Domain", "FailureWindowMinutes", "GroupRoles", "LocalAccounts", "MaxFailuresPerClient",
+             "MaxFailuresPerUser", "MaxSessionHours", "NetBiosName", "OfficeChoices", "OfficeContentType", "OfficePathPrefix",
+             "Servers", "TimeoutSeconds", "UseLdaps"],
+            typeof(TorOptions).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal));
+    }
+    [Fact]
     public void Every_preview1_key_is_still_a_setting()
     {
         // a renamed or removed key would be silently ignored by normal binding; this binding refuses unknown keys
