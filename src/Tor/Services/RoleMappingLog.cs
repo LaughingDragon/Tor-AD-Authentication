@@ -11,7 +11,8 @@ namespace Tor.Services;
 /// At tenant start: checks the settings (an error for each problem, a warning when LDAPS is off), builds the role
 /// mapping (which logs refused entries and the Administrator warning) and writes the effective mapping, group and
 /// role names only, to Tor's audit log. It also logs how many local (break-glass) accounts are configured, never
-/// their names, and warns when there are none.
+/// their names, and warns when there are none. It warns (never fails) when Orchard's login is not the version Tor was
+/// tested with.
 /// </summary>
 public sealed class RoleMappingLog : ModularTenantEvents
 {
@@ -54,6 +55,11 @@ public sealed class RoleMappingLog : ModularTenantEvents
         if (localAccounts == 0)
         {
             _audit.LogWarning("LocalAccounts is empty: no local (break-glass) account can sign in, only directory accounts.");
+        }
+
+        if (OrchardLoginCheck.Problem(AppDomain.CurrentDomain.GetAssemblies()) is { } drift)
+        {
+            _audit.LogWarning("Tor compatibility: {Problem}", drift);
         }
 
         return Task.CompletedTask;

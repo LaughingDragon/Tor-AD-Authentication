@@ -71,14 +71,24 @@ public sealed class DirectoryLoginFilter : IAsyncActionFilter
     {
         if (context.ActionDescriptor is not ControllerActionDescriptor action ||
             action.ControllerTypeInfo.FullName != LoginController ||
-            action.MethodInfo.Name != LoginAction ||
-            !context.HttpContext.Request.HasFormContentType)
+            action.MethodInfo.Name != LoginAction)
         {
             await next();
             return;
         }
 
         var http = context.HttpContext;
+
+        // Orchard's model binding also reads the name and password from the query string, so a login POST that is not a
+        // form would reach Orchard's password check without Tor's throttle and log: it gets the one failure answer
+        if (!http.Request.HasFormContentType)
+        {
+            var queryName = http.Request.Query["LoginForm.UserName"].ToString();
+            _audit.Failure(queryName, http.Connection.RemoteIpAddress?.ToString() ?? "unknown", "directory", "refused");
+            context.Result = await FailureAnswerAsync(http.Request.Query["returnUrl"].ToString());
+            return;
+        }
+
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
         var typed = form["LoginForm.UserName"].ToString();
         var password = form["LoginForm.Password"].ToString();

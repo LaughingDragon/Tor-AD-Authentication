@@ -10,14 +10,16 @@
     <PackageVersion Include="OrchardCore.Media" Version="3.0.1" />
     <PackageVersion Include="OrchardCore.AuditTrail.Abstractions" Version="3.0.1" />
     <PackageVersion Include="OrchardCore.Workflows.Abstractions" Version="3.0.1" />
-    <PackageVersion Include="System.DirectoryServices.Protocols" Version="10.0.14" />
+    <PackageVersion Include="System.DirectoryServices.Protocols" Version="10.0.16" />
   </ItemGroup>
 
   <!-- Tests -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <!-- Orchard's own login controller, for the side-by-side test of the directory sign-in (tests only) -->
+    <PackageVersion Include="OrchardCore.Users" Version="3.0.1" />
   </ItemGroup>
 
   <!-- Transitive pins: SixLabors.ImageSharp comes with OrchardCore.Media (which asks for 3.1.11 or later) and is held

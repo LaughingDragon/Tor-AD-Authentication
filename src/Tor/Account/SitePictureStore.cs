@@ -71,7 +71,12 @@ public sealed class SitePictureStore
             await _mediaFileStore.CreateFileFromStreamAsync(path, stream, overwrite: false);
         }
 
-        await SetPathAsync(user, path);
+        if (!await SetPathAsync(user, path))
+        {
+            // the user still points at the previous picture: keep it, and drop the new file
+            await _mediaFileStore.TryDeleteFileAsync(path);
+            throw new InvalidOperationException("The user could not be updated with the new site picture.");
+        }
 
         if (previous is not null)
         {
@@ -87,17 +92,25 @@ public sealed class SitePictureStore
             return false;
         }
 
-        await SetPathAsync(user, null);
+        if (!await SetPathAsync(user, null))
+        {
+            throw new InvalidOperationException("The user could not be updated to remove the site picture.");
+        }
+
         await _mediaFileStore.TryDeleteFileAsync(previous);
         return true;
     }
 
-    private async Task SetPathAsync(User user, string? path)
+    // changes only the Picture field: any other field a site added to SiteProfile is kept
+    private async Task<bool> SetPathAsync(User user, string? path)
     {
-        var item = await _contentManager.NewAsync(TypeName);
+        var item = user.Properties.TryGetPropertyValue(TypeName, out var node) && node is JsonObject
+            ? node.ToObject<ContentItem>()
+            : null;
+        item ??= await _contentManager.NewAsync(TypeName);
         item.Alter<ContentPart>(TypeName, part => part.Alter<MediaField>(FieldName, f => f.Paths = path is null ? [] : [path]));
         user.Properties[TypeName] = JObject.FromObject(item);
-        await _userManager.UpdateAsync(user);
+        return (await _userManager.UpdateAsync(user)).Succeeded;
     }
 
     /// <summary>site-profile/{user folder}/{32 random hex}.jpg</summary>

@@ -46,6 +46,7 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         var groups = account.Groups ?? [];
         if (!_roleMapper.IsAllowed(groups))
         {
+            await RemoveManagedRolesAsync(account);
             return (null, "not in a managed group");
         }
 
@@ -53,6 +54,7 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         var grantable = await GrantableAsync(_roleMapper.RolesFor(groups));
         if (grantable.Count == 0)
         {
+            await RemoveManagedRolesAsync(account);
             return (null, "no mapped role can be granted");
         }
 
@@ -67,6 +69,8 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         }
         else if (!user.IsEnabled)
         {
+            // the roles still follow the directory, so a re-enabled user does not come back with old ones
+            await ApplyRolesAsync(user, groups, grantable);
             return (null, "Orchard user disabled");
         }
 
@@ -76,6 +80,15 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         return (user, null);
     }
 
+    // a refused sign-in by a linked user also takes away the roles the mapping manages: the user no longer qualifies,
+    // and an existing session or another login path should not keep them
+    private async Task RemoveManagedRolesAsync(DirectoryResult account)
+    {
+        if (account.Sid is { } sid && await _userManager.FindByLoginAsync(LoginProvider, sid) is User user)
+        {
+            await ApplyRolesAsync(user, [], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        }
+    }
     private async Task<IReadOnlySet<string>> GrantableAsync(IReadOnlySet<string> wanted)
     {
         var existing = new HashSet<string>(await _roleService.GetNormalizedRoleNamesAsync(), StringComparer.OrdinalIgnoreCase);
@@ -122,6 +135,18 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         string? error = null;
         // the local password is random and never shown: AD-linked users always sign in through Tor
         var created = await _userService.CreateUserAsync(user, RandomPassword(), (_, message) => error ??= message);
+
+        // Orchard wants a unique email; when the account's address is already used (a second account of the same person,
+        // or a local user), the user is created with the placeholder address instead, as UpdateDetailsAsync tolerates
+        var placeholder = $"{account.SamAccountName}@invalid";
+        if (created is null && !string.Equals(user.Email, placeholder, StringComparison.OrdinalIgnoreCase) &&
+            await _userManager.FindByEmailAsync(user.Email) is not null)
+        {
+            error = null;
+            user.Email = placeholder;
+            created = await _userService.CreateUserAsync(user, RandomPassword(), (_, message) => error ??= message);
+        }
+
         if (created is not User saved)
         {
             _logger.LogWarning("Tor: could not create the Orchard user ({Error}).", error);
@@ -131,6 +156,8 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         var linked = await _userManager.AddLoginAsync(saved, new UserLoginInfo(LoginProvider, account.Sid!, "Active Directory"));
         if (!linked.Succeeded)
         {
+            // a user without the link would block this name for good ("unlinked Orchard user"): remove it again
+            await _userManager.DeleteAsync(saved);
             return (null, "SID could not be stored");
         }
 

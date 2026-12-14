@@ -247,8 +247,8 @@ public sealed class AccountController : Controller
             return BackToPanel(AccountActions.PicturePanelId);
         }
 
-        // the same budget as the password change: each try is a bind with a typed password
-        if (!_limiter.TryAcquire(AccountActions.BindKey(user.UserId), AccountActions.PictureAttempts, AccountActions.AttemptWindow))
+        // decoding has its own budget (as the site picture), so a picture that cannot be used does not cost a bind attempt
+        if (!_limiter.TryAcquire("picture:" + user.UserId, AccountActions.SitePictureAttempts, AccountActions.AttemptWindow))
         {
             await RecordAsync(user, client, "picture", attributes, "rate limited");
             await _notifier.ErrorAsync(H[AccountActions.TooManyAttempts]);
@@ -260,6 +260,14 @@ public sealed class AccountController : Controller
         {
             await RecordAsync(user, client, "picture", attributes, "image " + picture.Outcome.ToString().ToLowerInvariant());
             await _notifier.ErrorAsync(H[PictureProcessor.Message(picture.Outcome)]);
+            return BackToPanel(AccountActions.PicturePanelId);
+        }
+
+        // the same budget as the password change: each try is a bind with a typed password
+        if (!_limiter.TryAcquire(AccountActions.BindKey(user.UserId), AccountActions.PictureAttempts, AccountActions.AttemptWindow))
+        {
+            await RecordAsync(user, client, "picture", attributes, "rate limited");
+            await _notifier.ErrorAsync(H[AccountActions.TooManyAttempts]);
             return BackToPanel(AccountActions.PicturePanelId);
         }
 
@@ -311,10 +319,11 @@ public sealed class AccountController : Controller
         {
             // no Location choices configured: the field is not offered and the current value is kept as it is
             var offices = await locations.NamesAsync();
-            var office = offices.Count > 0 ? form["Office"].ToString() : profile?.Office;
-            (invalid, values) = AccountActions.ValidateContact(
-                form["TelephoneNumber"].ToString(), form["Mobile"].ToString(), office,
-                offices, profile?.Office);
+            // a field the form does not send (a theme's own template may leave one out) keeps its current value
+            var office = offices.Count > 0 && form.ContainsKey("Office") ? form["Office"].ToString() : profile?.Office;
+            var phone = form.ContainsKey("TelephoneNumber") ? form["TelephoneNumber"].ToString() : profile?.TelephoneNumber;
+            var mobile = form.ContainsKey("Mobile") ? form["Mobile"].ToString() : profile?.Mobile;
+            (invalid, values) = AccountActions.ValidateContact(phone ?? "", mobile ?? "", office, offices, profile?.Office);
         }
 
         if (invalid is not null || values is null)

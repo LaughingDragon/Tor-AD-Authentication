@@ -1,0 +1,100 @@
+# Copyright (c) 2026 Liam P. Ward. Licensed under the MIT License; see LICENSE in the repository root.
+# SPDX-License-Identifier: MIT
+#
+# Weekly check that Tor still builds and passes its tests against newer Orchard Core: the newest 3.0.x release on
+# nuget.org, and the newest preview built from Orchard Core's main branch. Tor re-implements the sequence of
+# Orchard's login action, so a change there should show up here first (the side-by-side tests compare the two).
+# A failure opens an issue, or comments on the open one. This job never publishes anything.
+name: Orchard drift
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Against Orchard Core ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [newest-3.0.x, main-preview]
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+      PREVIEW_FEED: https://nuget.cloudsmith.io/orchardcore/preview/v3/index.json
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pick the Orchard Core version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.target }}" = "newest-3.0.x" ]; then
+            version=$(curl -fsS https://api.nuget.org/v3-flatcontainer/orchardcore.users.core/index.json \
+              | jq -r '.versions[]' | grep -E '^3\.0\.[0-9]+$' | sort -V | tail -1)
+          else
+            version=$(curl -fsS https://nuget.cloudsmith.io/orchardcore/preview/v3-flatcontainer/orchardcore.users.core/index.json \
+              | jq -r '.versions[]' | sort -V | tail -1)
+            dotnet nuget add source "$PREVIEW_FEED" --name orchard-preview --configfile nuget.config
+            # the preview feed serves only Orchard Core's own packages
+            sed -i 's#</packageSourceMapping>#  <packageSource key="orchard-preview"><package pattern="OrchardCore.*" /></packageSource>\n  </packageSourceMapping>#' nuget.config
+          fi
+          echo "Orchard Core: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # every OrchardCore.* pin moves to that version; the lock files are rebuilt for this run only
+          sed -i -E "s#(Include=\"OrchardCore\.[A-Za-z.]+\" Version=\")[^\"]+#\1$version#" Directory.Packages.props
+          grep -n 'OrchardCore\.' Directory.Packages.props
+          find . -name packages.lock.json -delete
+
+      - name: Restore
+        run: dotnet restore Tor.slnx -p:RestoreLockedMode=false
+
+      - name: Build
+        run: dotnet build Tor.slnx --no-restore --configuration Release -p:RestoreLockedMode=false
+
+      - name: Test
+        run: dotnet test Tor.slnx --no-build --configuration Release
+
+      - name: List vulnerable packages
+        if: always()
+        run: dotnet list Tor.slnx package --vulnerable --include-transitive || true
+
+  report:
+    name: Report a failure as an issue
+    needs: drift
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Orchard drift check failed"
+          body="The weekly build and test against newer Orchard Core failed: $RUN_URL. The newest 3.0.x release is a supported target; a failure against main (a preview) is an early warning."
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
