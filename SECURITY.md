@@ -64,13 +64,14 @@ report, whichever comes first; if more time is needed, I will ask and explain wh
 
 ## Supported versions
 
-Security fixes are released as a new 1.0.x patch release (or a new 1.x minor release when the fix needs a
-new setting). They are not back-ported to previews.
+Security fixes are released as a new release of the latest 1.x minor version (a patch release, or a new minor
+release when the fix needs a new setting). They are not back-ported to earlier minor versions or previews.
 
 | Version | Supported |
 |---|---|
-| 1.0.x (latest patch release) | Yes |
-| 0.1.0-preview.* | No: upgrade to 1.0.x (preview settings load unchanged) |
+| 1.1.x (latest release) | Yes |
+| 1.0.x | No: upgrade to 1.1 (1.0 settings load unchanged) |
+| 0.1.0-preview.* | No: upgrade to 1.1 (preview settings load unchanged) |
 
 Tor is built and tested only with Orchard Core 3.0.1 on .NET 10. Reports against other Orchard Core or
 .NET versions are welcome, but a fix is only tested on that combination.

@@ -5,7 +5,7 @@
     <Authors>Liam P. Ward</Authors>
     <Company>Liam P. Ward</Company>
     <Copyright>Copyright (c) 2026 Liam P. Ward. MIT License.</Copyright>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <RepositoryUrl>https://github.com/LaughingDragon/Tor-AD-Authentication</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <Deterministic>true</Deterministic>
@@ -25,7 +25,8 @@
     <IsPackable>true</IsPackable>
     <PackageId>LaughingDragon.OrchardCore.ActiveDirectory</PackageId>
     <Title>Tor: Active Directory sign-in for Orchard Core</Title>
-    <PackageDescription>Active Directory sign-in for Orchard Core over LDAPS: binds as the user (no service account), group gating with an explicit group-to-role map, throttling and audit logging. Includes Tor Account, a self-service account page. Preview.</PackageDescription>
+    <PackageDescription>Active Directory sign-in for Orchard Core over LDAPS: binds as the user (no service account), group gating with an explicit group-to-role map, throttling and audit logging. Includes Tor Account, a self-service account page.</PackageDescription>
+    <PackageReleaseNotes>1.1.0: accounts of trusted domains are refused; login posts that are not forms get the generic failure; fixes to user creation, managed roles, contact details and pictures; a start-up warning when Orchard's login is not a tested version; a troubleshooting guide; dependency updates. Settings from 1.0.0 load unchanged. Full notes: https://github.com/LaughingDragon/Tor-AD-Authentication/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/LaughingDragon/Tor-AD-Authentication</PackageProjectUrl>

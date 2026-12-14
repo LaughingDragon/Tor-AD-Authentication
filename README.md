@@ -1,10 +1,10 @@
 # Tor: Active Directory sign-in for Orchard Core
 
-**Status: stable (1.0.0).** A line-by-line security review of 0.1.0-preview was done, and its
-checklist was run again on 1.0.0; the risks that remain are listed in
-[`THREAT-MODEL.md`](THREAT-MODEL.md#residual-risks). Its code, apart from the ImageSharp update, a small refactor of
-the group matching and new tests, has run on one production site since 0.1.0-preview.1; an earlier version of Tor has run
-on several sites. What 1.0 keeps stable is listed in
+**Status: stable (1.1.0).** A line-by-line security review of 0.1.0-preview was done, its checklist was run
+again on 1.0.0, and I reviewed the whole code again for 1.1.0; the risks that remain are listed in
+[`THREAT-MODEL.md`](THREAT-MODEL.md#residual-risks). Tor runs on one production site; an earlier version has
+run on several sites. When a sign-in fails, [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) goes from the
+log line to the cause. What 1.x keeps stable is listed in
 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md). Report problems through GitHub's private
 vulnerability reporting (Security tab), not as a public issue.
 
@@ -117,10 +117,33 @@ How a directory sign-in compares with Orchard Core 3.0.1's own password login
 | `LoggingInAsync` for every subscriber; errors stop the login | The same, before any directory call. Stricter: a subscriber that throws also stops the sign-in (Orchard logs it and carries on). |
 | Password check (`CheckPasswordSignInAsync`, counts towards Orchard's lockout) | Tor's throttle, then the bind as the user and the group gate. A failed bind does not count towards Orchard's lockout counter; the domain's own lockout and Tor's throttle apply instead. |
 | `ValidatingLoginAsync` for every subscriber (disabled user, email confirmation, moderation) | The same subscribers are asked, after Tor's own checks that the user is enabled, not locked out in Orchard and allowed by `CanSignInAsync`. Any objection refuses the sign-in with the generic answer; Orchard's own redirect (for example to the email confirmation page) is not used. |
-| Locked out: "The account is locked out", `IsLockedOutAsync` | Refused with the generic answer; `IsLockedOutAsync` and `LoggingInFailedAsync` are raised. |
+| Locked out: "The account is locked out", `IsLockedOutAsync` | Refused with the generic answer; `IsLockedOutAsync` and then `LoggingInFailedAsync` (with the user) are raised. |
+| Disabled user: Orchard's own `ValidatingLoginAsync` subscriber answers with its redirect | Tor checks `IsEnabled` first and refuses with the generic answer and `LoggingInFailedAsync` (with the user); that subscriber is not asked. |
 | Two-factor: redirect to Orchard's two-factor step | Refused with the generic answer (not supported for directory sign-in). |
 | Success: cookie (optionally persistent, "Remember me"), `LoggedInAsync`, `UserLoggedInEvent` workflow event | Cookie (never persistent; "Remember me" is ignored), `LoggedInAsync` once, `UserLoggedInEvent` once. |
-| Failure: "Invalid login attempt.", `LoggingInFailedAsync` once | The same message and event, for every cause. |
+| Failure: its login page again with a message for the cause ("Invalid login attempt.", "The account is locked out", a subscriber's own error); `LoggingInFailedAsync` once | For every cause, "Invalid login attempt." and a redirect to `~/Login`; `LoggingInFailedAsync` once. After a failed bind it is raised with the typed name, because no Orchard user has been looked up yet (Orchard raises it with the user after a wrong password). |
+
+The side-by-side tests (`tests/Tor.Tests/SideBySideSignInTests.cs`) run each of these outcomes through Tor and
+through Orchard 3.0.1's own login action and check that the events and redirects are the same, or differ only
+as described here.
+
+### Why Tor replaces the login action
+
+Orchard Core 3.0.1 has no hook that replaces its password check. `AccountController.LoginPOST` calls
+`SignInManager.CheckPasswordSignInAsync` itself, and the login-form events (`ILoginFormEvent`) only run before
+the check (`LoggingInAsync`) and after it (`ValidatingLoginAsync`, `LoggedInAsync`, `LoggingInFailedAsync`).
+A module that checks the password against another directory therefore has to take over that action, as Tor
+does with an action filter, and repeat the steps around the check.
+([`AccountController.cs` at v3.0.1](https://github.com/OrchardCMS/OrchardCore/blob/v3.0.1/src/OrchardCore.Modules/OrchardCore.Users/Controllers/AccountController.cs),
+[`ILoginFormEvent.cs` at v3.0.1](https://github.com/OrchardCMS/OrchardCore/blob/v3.0.1/src/OrchardCore/OrchardCore.Users.Abstractions/Events/ILoginFormEvent.cs);
+confirmed in [Discussion #20342](https://github.com/OrchardCMS/OrchardCore/discussions/20342).)
+
+The risk is that Orchard changes that sequence in a later version and Tor doesn't follow. I guard against it
+in three ways: the side-by-side tests above; a weekly CI job that builds and tests Tor against the newest
+Orchard Core 3.0.x and against Orchard's main branch; and a warning in `Tor.Audit` at start-up when
+`OrchardCore.Users` is not a version Tor was tested with. A supported credential-check hook in Orchard Core
+would remove the need for any of this; I have asked about one in
+[Discussion #20342](https://github.com/OrchardCMS/OrchardCore/discussions/20342).
 
 Local break-glass accounts (`LocalAccounts`) go through Orchard's own login and get all of
 Orchard's checks. When Tor's throttle blocks one, Orchard's login does not run, and Tor raises
@@ -173,8 +196,8 @@ The latest 1.x release is supported; security fixes come as a new 1.x release (s
 ids, permission names and the `Tor.Audit` log texts only change in a new major version. A setting
 or behaviour that is to be removed is marked deprecated in [`CHANGELOG.md`](CHANGELOG.md) at least
 one minor release before. Every setting, feature, permission, claim and log event is listed in
-[`docs/CONFIGURATION.md`](docs/CONFIGURATION.md). Settings from 0.1.0-preview.1 load unchanged in
-1.0.
+[`docs/CONFIGURATION.md`](docs/CONFIGURATION.md). Settings from 0.1.0-preview.1 and 1.0.0 load unchanged in
+1.1.
 
 ## Installation
 
@@ -383,7 +406,16 @@ a password.
   local break-glass accounts. The reason is in Orchard Core itself: it has no supported way to hand a user on to
   its two-factor step after an external module has checked the password, and no hook to replace its own
   password check (confirmed by the Orchard community, Discussion #20342), so Tor refuses rather than skip
-  the second factor.
+  the second factor. Orchard's own external logins (OpenID, Microsoft Entra ID and others) do skip it:
+  they sign in with `ExternalLoginSignInAsync(..., bypassTwoFactor: true)`. I decided Tor won't. The cause is
+  logged as `two-factor account: not supported for directory sign-in` (see
+  [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md#two-factor)).
+- **One domain only.** Accounts of the configured domain sign in; accounts of trusted domains or forests are
+  refused, and groups from other domains don't count for `GroupRoles`.
+- **Behind a reverse proxy**, configure ASP.NET Core's forwarded headers. Without them every user has the
+  proxy's address, and the per-address throttle (20 failures in 15 minutes) then blocks everyone.
+- **Linked users have a random local password** that nobody sees. Keep Orchard's Reset Password feature and
+  OpenID password grants off for directory users, or they could get around Tor.
 - **The answer never says why a sign-in failed**, including for two-factor accounts and Orchard
   objections such as an unconfirmed email. Users must ask an administrator, who finds the cause in
   the `Tor.Audit` log.
@@ -391,7 +423,8 @@ a password.
 - **No single sign-on.** Users type their domain password on the site's login page; there is no
   Kerberos or Windows integrated sign-in.
 - **Security review.** A line-by-line security review of 0.1.0-preview was done and its fixes
-  are in this release; its checklist was run again on 1.0.0. The remaining risks are listed in
+  are in this release; its checklist was run again on 1.0.0, and the fixes from my review of 1.0.0 are in
+  1.1.0. The remaining risks are listed in
   [`THREAT-MODEL.md`](THREAT-MODEL.md#residual-risks).
 - **Verified on one production site only**, on Windows Server with IIS, Orchard Core 3.0.1 and
   .NET 10 (see "Tested with"). An earlier version of Tor has run on several sites.
@@ -410,7 +443,10 @@ a password.
   photo stays sideways. Uploads over 16 million pixels are refused. Picture processing uses
   SixLabors.ImageSharp, which comes with Orchard's Media package; Tor holds it at 3.2.1, which fixes
   the advisories published for 3.1.12. It is a transitive dependency, so no Six Labors licence key is
-  needed to build Tor or a site that uses it; see `NOTICE.md`.
+  needed to build Tor or a site that uses it; see `NOTICE.md`. Tor stays on ImageSharp 3 for now: with
+  ImageSharp 4, Orchard Core 3.0.1's own Media resizing fails, and a newer ImageSharp.Web (3.3.0 or 4.x) makes
+  a site's Release build require a Six Labors licence key. Tor will move to ImageSharp 4 once Orchard Core is
+  built on it (the release/3.0 line, OrchardCMS/OrchardCore#20238, or later).
 - **The snapshot is as of the last sign-in or account action**, not live.
 
 ## Licence

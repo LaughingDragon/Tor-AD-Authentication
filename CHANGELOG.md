@@ -1,5 +1,85 @@
 # Changelog
 
+## 1.1.0 (2026-12-14)
+
+Maintenance and fixes from my own review of 1.0.0. Everything is additive. No setting key, default or range,
+feature id, permission name or existing `Tor.Audit` text changes, and settings from 1.0.0 (and from
+0.1.0-preview.1) load unchanged.
+
+### Security
+
+- **Accounts of other (trusted) domains are refused.** A user of a trusted domain or forest could bind with a
+  user principal name. Tor then threw away the domain that the directory returned for that bind, and looked
+  the name up in the configured domain, where the same `sAMAccountName` may belong to someone else. If that
+  account's groups were readable, the person was signed in as the other account. Tor now uses only names
+  from the configured `NetBiosName` domain; anything else is refused as `account not readable`. The account
+  page's writes use the same rule (they were already protected by the SID check). This matters only for a
+  domain with trusts.
+- **A login request that is not a form is refused.** Orchard's model binding also reads the user name and
+  password from the query string, so such a request reached Orchard's own password check without Tor's
+  throttle or log. It now gets the one failure answer and is logged as `reason=refused`.
+
+### Fixes
+
+- A new directory user whose email address is already used by another Orchard user is created with the
+  placeholder address `<name>@invalid`, instead of being refused at every sign-in.
+- A user whose link to the AD account could not be stored is removed again, so the name isn't blocked for
+  good as an unlinked user.
+- A sign-in refused because the user left every managed group (or no mapped role can be granted, or the
+  Orchard user is disabled) now also takes away the roles the mapping manages. Before, the roles stayed until
+  the next successful sign-in.
+- An empty answer when the user's own entry is read is refused as `account not readable`, instead of an
+  error (sign-in) or an unhandled error page (account page).
+- Account page, contact details: a field the form does not send (a theme's own template may leave one out)
+  keeps its current value instead of clearing it in the directory.
+- Account page, domain picture: the picture is checked before a bind attempt is used, on its own budget, so
+  unreadable files no longer block the password change for 15 minutes.
+- Account page, site picture: only the Picture field of the `SiteProfile` settings changes (other fields a
+  site added are kept), and the old file is removed only after the user was saved.
+
+### Added
+
+- **Start-up warning when Orchard's login is not a tested version.** Tor follows the sequence of Orchard's
+  `AccountController.LoginPOST`. When `OrchardCore.Users` is outside 3.0.1 to 3.1.0 (not included), or the
+  action is missing, `Tor.Audit` gets the warning `Tor compatibility: ...` at start-up. It never stops the
+  site.
+- **Side-by-side tests** run each sign-in outcome through Tor and through Orchard 3.0.1's real login action
+  with the same login-form events, and compare the events and redirects. Where Tor differs on purpose, the
+  tests say so (see the README, "Orchard's login checks").
+- **Weekly drift check** in CI against the newest Orchard Core 3.0.x and the preview from Orchard's main
+  branch. A failure opens an issue; the job never publishes.
+- **`docs/TROUBLESHOOTING.md`**: every sign-in refusal reason, account-action outcome and start-up message,
+  with the likely cause and what to do. A test fails if the code can write a reason the guide doesn't list.
+- README: "Why Tor replaces the login action", and more on two-factor accounts and other limits.
+- Package release notes; the package description no longer says "Preview".
+
+### Dependencies
+
+- System.DirectoryServices.Protocols 10.0.16 (was 10.0.14). A site that pins it itself needs 10.0.16 or
+  later.
+- Tests: Microsoft.NET.Test.Sdk 18.13.0, xunit.runner.visualstudio 4.0.2, and OrchardCore.Users 3.0.1 for the
+  side-by-side tests. CI: CodeQL action 4.39.5, with Dependabot now grouping its two steps.
+- **SixLabors.ImageSharp stays at 3.2.1.** I tested ImageSharp 4.1.4 and ImageSharp.Web 3.3.0 and 4.0.2 on an
+  Orchard Core 3.0.1 site. With ImageSharp 4, Orchard's own Media resizing fails (`MissingMethodException` in
+  ImageSharp.Web 3.2.0, which Orchard 3.0.1 is built on), and ImageSharp.Web 3.3.0 or 4.x makes every site's
+  Release build require a Six Labors licence key. Tor will move to ImageSharp 4 in a minor release once
+  Orchard Core itself is built on it.
+
+### Not in 1.1
+
+These came out of my review. I left them for later because each one changes behaviour that 1.x promises to
+keep, or needs a design first:
+
+- A user renamed in Active Directory keeps the first name in Orchard (the account page then binds with the old
+  name). Following renames changes who the Orchard user is.
+- A break-glass sign-in that goes through Orchard's two-factor step is logged and counted as a failure.
+  Changing how the break-glass path counts needs a new audit reason.
+- After a failed sign-in Tor sends the user to `~/Login`, whatever the site's login path is.
+- Orchard's "Disable local login" setting doesn't stop directory sign-in (documented).
+- A failed bind raises Orchard's `LoggingInFailedAsync` with the typed name, not the user, so Audit Trail's
+  "Login failed" entry isn't linked to the user (documented).
+
+
 ## 1.0.0 (2026-11-25)
 
 The first stable release. Settings from 0.1.0-preview.1 load unchanged; no setting, default, feature

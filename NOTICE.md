@@ -60,7 +60,7 @@ Note on SixLabors.ImageSharp: the module does not reference it directly. It come
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.18.0 | MIT | Transitive | Module |
 | Microsoft.IdentityModel.Tokens | 8.18.0 | MIT | Transitive | Module |
 | Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT | Transitive | Module |
-| Microsoft.NET.Test.Sdk | 18.0.1 | MIT | Direct | Tests only |
+| Microsoft.NET.Test.Sdk | 18.13.0 | MIT | Direct | Tests only |
 | Microsoft.SqlServer.Server | 1.0.0 | MIT | Transitive | Module |
 | Microsoft.TestPlatform.ObjectModel | 18.0.1 | MIT | Transitive | Tests only |
 | Microsoft.TestPlatform.TestHost | 18.0.1 | MIT | Transitive | Tests only |
@@ -123,7 +123,7 @@ Note on SixLabors.ImageSharp: the module does not reference it directly. It come
 | System.ClientModel | 1.10.0 | MIT | Transitive | Module |
 | System.Configuration.ConfigurationManager | 9.0.4 | MIT | Transitive | Module |
 | System.Diagnostics.EventLog | 9.0.4 | MIT | Transitive | Tests only |
-| System.DirectoryServices.Protocols | 10.0.14 | MIT | Direct | Module |
+| System.DirectoryServices.Protocols | 10.0.16 | MIT | Direct | Module |
 | System.IdentityModel.Tokens.Jwt | 8.18.0 | MIT | Transitive | Module |
 | System.IO.Hashing | 10.0.8 | MIT | Transitive | Module |
 | System.Memory.Data | 10.0.3 | MIT | Transitive | Module |
@@ -137,7 +137,7 @@ Note on SixLabors.ImageSharp: the module does not reference it directly. It come
 | xunit.core | 2.9.3 | Apache-2.0 | Transitive | Tests only |
 | xunit.extensibility.core | 2.9.3 | Apache-2.0 | Transitive | Tests only |
 | xunit.extensibility.execution | 2.9.3 | Apache-2.0 | Transitive | Tests only |
-| xunit.runner.visualstudio | 3.1.5 | Apache-2.0 | Direct | Tests only |
+| xunit.runner.visualstudio | 4.0.2 | Apache-2.0 | Direct | Tests only |
 | YesSql | 5.4.7 | MIT | Transitive | Module |
 | YesSql.Abstractions | 5.4.7 | MIT | Transitive | Module |
 | YesSql.Core | 5.4.7 | MIT | Transitive | Module |
