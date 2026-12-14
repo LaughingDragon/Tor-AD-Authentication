@@ -25,9 +25,10 @@ feature id, permission name or existing `Tor.Audit` text changes, and settings f
   placeholder address `<name>@invalid`, instead of being refused at every sign-in.
 - A user whose link to the AD account could not be stored is removed again, so the name isn't blocked for
   good as an unlinked user.
-- A sign-in refused because the user left every managed group (or no mapped role can be granted, or the
-  Orchard user is disabled) now also takes away the roles the mapping manages. Before, the roles stayed until
-  the next successful sign-in.
+- A sign-in refused because the user left every managed group, or because no mapped role can be granted, now
+  also takes away the roles the mapping manages. When it is refused because the Orchard user is disabled, the
+  managed roles are brought in line with the user's groups. Before, the roles stayed as they were until the
+  next successful sign-in.
 - An empty answer when the user's own entry is read is refused as `account not readable`, instead of an
   error (sign-in) or an unhandled error page (account page).
 - Account page, contact details: a field the form does not send (a theme's own template may leave one out)
