@@ -108,6 +108,7 @@ picture), `POST /account/password`, `POST /account/picture`, `POST /account/cont
 | Warning | `Role mapping is empty: no directory account can sign in until GroupRoles is configured.` |
 | Error | `Tor configuration: {Problem}; every directory sign-in is refused until it is fixed.` (at tenant start, one line per problem) |
 | Warning | `Tor configuration: UseLdaps is false, so sign-in uses LDAP on port 389 (signed and sealed) and the password change is refused.` |
+| Warning | `Tor compatibility: {Problem}` (at tenant start, when Orchard's login is not a version Tor was tested with, or its login action is missing) |
 
 The `reason` values of a failed sign-in: `bad credentials`, `account disabled`, `account locked`,
 `account expired`, `password expired`, `account not readable`, `directory unavailable`,
@@ -117,7 +118,7 @@ The `reason` values of a failed sign-in: `bad credentials`, `account disabled`, 
 `username belongs to an unlinked Orchard user`, `Orchard user could not be created`,
 `SID could not be stored`, `two-factor account: not supported for directory sign-in`,
 `Tor is not configured correctly`, `local login refused`, `refused`,
-`login form check failed ({event handler})`, `Orchard login check refused ({event handler})` and
+`login form check failed ({event handler})`, `login form check refused`, `Orchard login check refused ({event handler})` and
 `error {exception type}`. Of the directory failures, only `directory unavailable`, `rate limited`
 and `Tor is not configured correctly` do not count towards the throttle.
 
