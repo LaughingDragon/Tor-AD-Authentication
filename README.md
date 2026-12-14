@@ -380,7 +380,10 @@ a password.
   Orchard requires it (site-wide or by role), cannot sign in through the directory: the sign-in is
   refused with the generic answer, and the cause is logged. Do not turn on Orchard's two-factor
   requirement for roles that directory users hold. Orchard's two-factor sign-in still works for the
-  local break-glass accounts.
+  local break-glass accounts. The reason is in Orchard Core itself: it has no supported way to hand a user on to
+  its two-factor step after an external module has checked the password, and no hook to replace its own
+  password check (confirmed by the Orchard community, Discussion #20342), so Tor refuses rather than skip
+  the second factor.
 - **The answer never says why a sign-in failed**, including for two-factor accounts and Orchard
   objections such as an unconfirmed email. Users must ask an administrator, who finds the cause in
   the `Tor.Audit` log.
