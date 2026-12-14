@@ -10,7 +10,7 @@ using Xunit;
 namespace Tor.Tests;
 
 // The module declares its features explicitly, so each startup must name the feature it belongs to, and "Tor" must
-// exist for Tor.Account to depend on (R-040 item 20, D-042 stage 6).
+// exist for Tor.Account to depend on (before 0.1.0-preview.1 the module declared only Tor.Account).
 public sealed class FeatureTests
 {
     private static readonly Assembly _tor = typeof(Startup).Assembly;

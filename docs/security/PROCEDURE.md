@@ -5,7 +5,7 @@ Core module on GitHub; module-specific steps are marked **(Tor)**. The promises 
 severity, safe harbour) are in [`SECURITY.md`](../../SECURITY.md); this page must not promise more.
 
 Rules for the whole process: nothing about the vulnerability goes into a public issue, pull request,
-commit message, branch name, CI log or chat until the advisory is published. Never ask a reporter for, or
+commit message, branch name, CI log or public channel until the advisory is published. Never ask a reporter for, or
 keep, real passwords, host names, user names or production logs.
 
 ## 1. Receive and acknowledge (within the acknowledgement target)

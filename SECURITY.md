@@ -1,21 +1,21 @@
 # Security policy
 
 Tor handles domain passwords, so security reports are welcome and are treated as the most important kind
-of issue. This policy says how to report one, what happens next and which versions get fixes. The
-maintainer's side of the process is in [`docs/security/PROCEDURE.md`](docs/security/PROCEDURE.md).
+of issue. This policy says how to report one, what happens next and which versions get fixes. My
+side of the process is in [`docs/security/PROCEDURE.md`](docs/security/PROCEDURE.md).
 
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through GitHub's **private vulnerability reporting**, which is
 enabled for this repository: open the repository's **Security** tab and choose **Report a vulnerability**.
-The report is visible only to you and the maintainer, and it becomes the draft of the advisory, so the
+The report is visible only to you and me, and it becomes the draft of the advisory, so the
 discussion, the fix and the credit stay in one place.
 
 Please do not open a public issue, discussion or pull request for a vulnerability, and do not mention it
 in one. If you are not sure whether something is a vulnerability, report it privately anyway.
 
 If you cannot use GitHub, open a public issue that says only that you have a security report and need
-another way to send it, with no details; the maintainer will reply with a private channel.
+another way to send it, with no details; I will reply with a private channel.
 
 ## What to include
 
@@ -36,7 +36,7 @@ A report does not need to be complete: send what you have.
 
 ## What to expect
 
-These are targets for a project with one maintainer, not guarantees. There is no bug bounty.
+These are my targets as the only maintainer, not guarantees. There is no bug bounty.
 
 | Step | Target |
 |---|---|
@@ -60,7 +60,7 @@ decides the target.
 When the fix is released, a GitHub Security Advisory is published (with a CVE when the issue qualifies),
 the release notes in `CHANGELOG.md` name the advisory, and the reporter is credited unless they ask not to
 be. Please keep the details private until the advisory is published, or for at most 90 days from the
-report, whichever comes first; if more time is needed, the maintainer will ask and explain why.
+report, whichever comes first; if more time is needed, I will ask and explain why.
 
 ## Supported versions
 
@@ -92,7 +92,7 @@ Out of scope: Orchard Core itself, .NET, Windows, Active Directory and the third
 `NOTICE.md`. Please report those to their own maintainers; for Orchard Core, follow its security policy at
 https://github.com/OrchardCMS/OrchardCore/blob/main/SECURITY.md. If a problem sits between Tor and one of
 those (for example Tor relying on an Orchard Core behaviour that turns out to be unsafe), report it here
-and the maintainer will coordinate. Known advisories for packages this project depends on are already
+and I will coordinate. Known advisories for packages this project depends on are already
 shown by `dotnet restore` with NuGet audit enabled; the ones that remain are listed in
 [`THREAT-MODEL.md`](THREAT-MODEL.md#residual-risks).
 
@@ -101,7 +101,7 @@ one worse than described there.
 
 ## Safe harbour
 
-If you act in good faith under this policy, the maintainer will consider your research authorised, will
+If you act in good faith under this policy, I will consider your research authorised, will
 not pursue or support legal action against you for it, and will work with you to understand and fix the
 problem. Good faith means that you:
 
@@ -110,7 +110,7 @@ problem. Good faith means that you:
 - do not access, change or keep other people's data beyond the minimum needed to show the problem, and
   delete anything you obtained once the report is closed;
 - do not lock out, degrade or disrupt accounts or services you do not own;
-- give the maintainer reasonable time to fix the problem before you disclose it.
+- give me reasonable time to fix the problem before you disclose it.
 
-This covers only what the maintainer of this repository can promise. It cannot authorise testing of
+This covers only what I, as the maintainer of this repository, can promise. It cannot authorise testing of
 anyone else's site, directory or service.
