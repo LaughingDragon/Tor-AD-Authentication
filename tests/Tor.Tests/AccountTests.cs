@@ -194,10 +194,10 @@ public class AccountTests
     }
 
     [Fact]
-    public void Permissions_and_default_grants()
+    public async Task Permissions_and_default_grants()
     {
         var provider = new AccountPermissions();
-        var all = provider.GetPermissionsAsync().Result.Select(p => p.Name).ToList();
+        var all = (await provider.GetPermissionsAsync()).Select(p => p.Name).ToList();
         Assert.Contains("ManageOwnAccount", all);
 
         // every action permission is implied by ManageOwnAccount

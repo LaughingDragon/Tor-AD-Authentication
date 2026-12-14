@@ -46,6 +46,7 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         var groups = account.Groups ?? [];
         if (!_roleMapper.IsAllowed(groups))
         {
+            await RemoveManagedRolesAsync(account);
             return (null, "not in a managed group");
         }
 
@@ -53,6 +54,7 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         var grantable = await GrantableAsync(_roleMapper.RolesFor(groups));
         if (grantable.Count == 0)
         {
+            await RemoveManagedRolesAsync(account);
             return (null, "no mapped role can be granted");
         }
 
@@ -67,6 +69,8 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         }
         else if (!user.IsEnabled)
         {
+            // the roles still follow the directory, so a re-enabled user does not come back with old ones
+            await ApplyRolesAsync(user, groups, grantable);
             return (null, "Orchard user disabled");
         }
 
@@ -76,6 +80,15 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         return (user, null);
     }
 
+    // a refused sign-in by a linked user also takes away the roles the mapping manages: the user no longer qualifies,
+    // and an existing session or another login path should not keep them
+    private async Task RemoveManagedRolesAsync(DirectoryResult account)
+    {
+        if (account.Sid is { } sid && await _userManager.FindByLoginAsync(LoginProvider, sid) is User user)
+        {
+            await ApplyRolesAsync(user, [], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        }
+    }
     private async Task<IReadOnlySet<string>> GrantableAsync(IReadOnlySet<string> wanted)
     {
         var existing = new HashSet<string>(await _roleService.GetNormalizedRoleNamesAsync(), StringComparer.OrdinalIgnoreCase);
