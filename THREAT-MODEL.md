@@ -1,6 +1,6 @@
 # Threat model
 
-This is the threat model for Tor 1.0.0: the directory sign-in (the **Tor** feature) and the account page
+This is the threat model for Tor 1.1.0: the directory sign-in (the **Tor** feature) and the account page
 (the **Tor Account** feature, which depends on **Tor**).
 It describes what Tor protects, where the trust boundaries are, which attackers it considers, how each threat
 is handled and what risk remains. The last section maps Tor's controls to OWASP ASVS 4.0.3 level 2. That table
@@ -55,6 +55,8 @@ Out of scope: an attacker with administrator access to the web server, the Orcha
 | Password exposure in transit to the domain | D | LDAPS (TLS) is the default; the certificate is validated by the OS, with no callback that accepts any certificate. The non-default LDAP mode uses Negotiate signing and sealing, a warning is logged at start-up, and the password change refuses to run in that mode. | `Directory/DirectoryAuthenticator.cs:100-127`; `Directory/DirectoryWriter.cs:47`; `Services/RoleMappingLog.cs` |
 | Password exposure in logs, events or errors | E | Passwords are never passed to a logger, an event or a message. Exceptions are logged by type name only. | `Services/SignInAudit.cs`; `Filters/DirectoryLoginFilter.cs:144-150` |
 | Forged or misleading log lines | A, E | Control characters (CR, LF and the rest), Unicode line and paragraph separators and format characters (bidirectional overrides, zero-width characters) are removed from typed text, which is cut to 128 characters. | `Services/SignInAudit.cs:44-52` |
+| Signing in as another account through a domain trust | A | Only names from the configured `NetBiosName` domain, as WhoAmI returns them for the bind, are looked up; an account of a trusted domain or forest that binds with a user principal name is refused before its name is looked up (fixed in 1.1.0). | `Directory/DirectoryAuthenticator.cs` (`SamAccountNameOf`); `Directory/DirectoryWriter.cs` |
+| Reaching Orchard's password check around Tor | A | A request to Orchard's login action that is not a form (Orchard's model binding would read the name and password from the query string) gets the one failure answer before Orchard runs (fixed in 1.1.0). | `Filters/DirectoryLoginFilter.cs` (`OnActionExecutionAsync`) |
 | Taking over a local account | A | Directory users are matched by SID only. A new directory user whose name already belongs to an unlinked Orchard user is refused. | `Services/DirectoryUserSync.cs:108-111` |
 | Granting administrator by accident | Configuration | `GroupRoles` is empty by default; Administrator, or the role Orchard reports as its admin role, is refused unless `AllowAdministratorMapping` is set; roles that do not exist are not created. | `Services/DirectoryUserSync.cs:79-101` |
 | A wrong setting weakening the sign-in | Configuration | Settings are checked (`TorOptionsCheck`): each problem is logged as an error at tenant start, and while any remains every directory sign-in is refused. The throttle never switches off, whatever its settings. Nothing throws, so the break-glass sign-in and the rest of the site keep working. | `Services/TorOptionsCheck.cs`; `Services/RoleMappingLog.cs:30`; `Filters/DirectoryLoginFilter.cs:195` |
@@ -86,15 +88,16 @@ Out of scope: an attacker with administrator access to the web server, the Orcha
 
 ## Residual risks
 
-These remain in 1.0.0, after the fixes from the line-by-line security review of 0.1.0-preview and the review of 1.0.0.
+These remain in 1.1.0, after the fixes from the line-by-line security review of 0.1.0-preview, the review of 1.0.0 and my review for 1.1.0.
 
 1. **Anyone can lock out a named user for the window.** Five failures for a name, from any address, block that name for 15 minutes, and continued failures also count towards the domain's own lockout. This is the price of per-name throttling.
 2. **The throttle is in memory and per process.** A restart clears it, and several servers count separately. When its table is full (50,000 windows), the oldest windows are dropped, so an attacker with many addresses can make old counts be forgotten sooner.
 3. **A user principal name with another suffix** (an alternative UPN suffix of the forest) has its own count, separate from the plain name.
 4. **Disabling a user in the directory does not end an Orchard session at once.** The session ends at the latest when the absolute lifetime (12 hours by default) is reached; the next sign-in is refused.
 5. **Site pictures are in the Media library.** Unless the site protects media (for example with Orchard's Secure Media feature), anyone who learns a picture's random address can fetch it.
-6. **Inherited package advisory.** MySqlConnector 2.4.0 (through YesSql, Orchard Core's data layer) has a published moderate advisory (GHSA-473q-m89c-ghf8). Tor does not use MySQL; the package is only loaded by a site that runs Orchard on MySQL, and the fix belongs to Orchard Core's dependency. SixLabors.ImageSharp is held at 3.2.1, which fixes the six advisories published for 3.1.12 (1.0.0).
+6. **Inherited package advisory.** MySqlConnector 2.4.0 (through YesSql, Orchard Core's data layer) has a published moderate advisory (GHSA-473q-m89c-ghf8). Tor does not use MySQL; the package is only loaded by a site that runs Orchard on MySQL, and the fix belongs to Orchard Core's dependency. SixLabors.ImageSharp is held at 3.2.1, which fixes the six advisories published for 3.1.12 (1.0.0). ImageSharp 4 is not an option yet: with it, Orchard Core 3.0.1's Media resizing fails at run time, and ImageSharp.Web 3.3.0 or 4.x makes a site's Release build require a Six Labors licence key (tested for 1.1.0). Tor moves to ImageSharp 4 when Orchard Core itself is built on it (the release/3.0 line, OrchardCMS/OrchardCore#20238, or later).
 7. **Response timing against a real domain was not measured.** With stand-ins every failure cause takes the same time to answer; a real bind that fails may take longer or shorter than a refusal before the bind.
+8. **A reverse proxy without forwarded headers** makes every user share the proxy's address, so the per-address limit (20 failures in 15 minutes) blocks every sign-in, break-glass included. This is the site's configuration; `docs/TROUBLESHOOTING.md` and the README say so.
 
 ## OWASP ASVS 4.0.3 level 2
 
