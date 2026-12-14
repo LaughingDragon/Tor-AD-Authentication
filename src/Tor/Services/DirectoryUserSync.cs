@@ -122,6 +122,18 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         string? error = null;
         // the local password is random and never shown: AD-linked users always sign in through Tor
         var created = await _userService.CreateUserAsync(user, RandomPassword(), (_, message) => error ??= message);
+
+        // Orchard wants a unique email; when the account's address is already used (a second account of the same person,
+        // or a local user), the user is created with the placeholder address instead, as UpdateDetailsAsync tolerates
+        var placeholder = $"{account.SamAccountName}@invalid";
+        if (created is null && !string.Equals(user.Email, placeholder, StringComparison.OrdinalIgnoreCase) &&
+            await _userManager.FindByEmailAsync(user.Email) is not null)
+        {
+            error = null;
+            user.Email = placeholder;
+            created = await _userService.CreateUserAsync(user, RandomPassword(), (_, message) => error ??= message);
+        }
+
         if (created is not User saved)
         {
             _logger.LogWarning("Tor: could not create the Orchard user ({Error}).", error);
@@ -131,6 +143,8 @@ public sealed class DirectoryUserSync : IDirectoryUserSync
         var linked = await _userManager.AddLoginAsync(saved, new UserLoginInfo(LoginProvider, account.Sid!, "Active Directory"));
         if (!linked.Succeeded)
         {
+            // a user without the link would block this name for good ("unlinked Orchard user"): remove it again
+            await _userManager.DeleteAsync(saved);
             return (null, "SID could not be stored");
         }
 

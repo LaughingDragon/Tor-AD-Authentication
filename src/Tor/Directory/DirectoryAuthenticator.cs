@@ -127,13 +127,13 @@ public sealed partial class DirectoryAuthenticator : IDirectoryAuthenticator
     }
 
     /// <summary>The bound user's own entry, read by WhoAmI then sAMAccountName, or null.</summary>
-    internal static (string NamingContext, string DistinguishedName)? FindSelf(LdapConnection connection)
+    internal static (string NamingContext, string DistinguishedName)? FindSelf(LdapConnection connection, string netBiosName)
     {
         // who the bind really is, as DOMAIN\sAMAccountName
         var whoAmI = (ExtendedResponse)connection.SendRequest(new ExtendedRequest(WhoAmIOid));
         var identity = whoAmI.ResponseValue is { Length: > 0 } value ? Encoding.UTF8.GetString(value) : "";
-        var sam = identity.StartsWith("u:", StringComparison.Ordinal) && identity.Contains('\\') ? identity[(identity.IndexOf('\\') + 1)..] : null;
-        if (string.IsNullOrEmpty(sam))
+        var sam = SamAccountNameOf(identity, netBiosName);
+        if (sam is null)
         {
             return null;
         }
@@ -153,19 +153,47 @@ public sealed partial class DirectoryAuthenticator : IDirectoryAuthenticator
         return found.Entries.Count == 1 ? (namingContext, found.Entries[0].DistinguishedName) : null;
     }
 
+    /// <summary>
+    /// The sAMAccountName from a WhoAmI answer ("u:DOMAIN\name"), only when DOMAIN is the configured domain. A user of a
+    /// trusted domain can bind with a user principal name; their name must never be looked up in this domain, where it
+    /// could belong to someone else.
+    /// </summary>
+    internal static string? SamAccountNameOf(string identity, string netBiosName)
+    {
+        if (!identity.StartsWith("u:", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var separator = identity.IndexOf('\\');
+        if (separator < 0 || separator == identity.Length - 1)
+        {
+            return null;
+        }
+
+        var domain = identity[2..separator];
+        return string.Equals(domain, netBiosName, StringComparison.OrdinalIgnoreCase) ? identity[(separator + 1)..] : null;
+    }
+
     private DirectoryResult ReadAccount(LdapConnection connection)
     {
-        if (FindSelf(connection) is not var (namingContext, distinguishedName))
+        if (FindSelf(connection, _options.NetBiosName) is not var (namingContext, distinguishedName))
         {
             return new DirectoryResult(DirectoryOutcome.NotFound);
         }
 
         // tokenGroups and the computed attributes are only returned on a base search of the object itself
-        var user = ((SearchResponse)connection.SendRequest(new SearchRequest(
+        var entries = ((SearchResponse)connection.SendRequest(new SearchRequest(
             distinguishedName,
             "(objectClass=user)",
             SearchScope.Base,
-            [.. AccountAttributes, .. SnapshotAttributes]))).Entries[0];
+            [.. AccountAttributes, .. SnapshotAttributes]))).Entries;
+        if (entries.Count != 1)
+        {
+            return new DirectoryResult(DirectoryOutcome.NotFound);
+        }
+
+        var user = entries[0];
 
         return Evaluate(user, ManagedGroupsOf(connection, namingContext, user), ManagedComputersOf(connection, namingContext, distinguishedName));
     }

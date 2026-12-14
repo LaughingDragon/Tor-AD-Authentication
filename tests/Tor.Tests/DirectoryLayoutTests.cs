@@ -82,3 +82,25 @@ public class DirectoryLayoutTests
         Assert.Equal(["Members"], mapper.RolesFor(["WEB-MEMBERS"]));
     }
 }
+
+public class TrustedDomainTests
+{
+    [Theory]
+    [InlineData(@"u:CORP\alice", "alice")]
+    [InlineData(@"u:corp\alice", "alice")]
+    public void Name_from_the_configured_domain_is_used(string identity, string expected) =>
+        Assert.Equal(expected, DirectoryAuthenticator.SamAccountNameOf(identity, "CORP"));
+
+    [Theory]
+    [InlineData(@"u:CHILD\alice")]
+    [InlineData(@"u:PARTNER\alice")]
+    [InlineData(@"u:CORPX\alice")]
+    [InlineData(@"u:\alice")]
+    [InlineData(@"u:CORP\")]
+    [InlineData(@"u:alice")]
+    [InlineData(@"dn:CN=alice,DC=corp,DC=example,DC=com")]
+    [InlineData("")]
+    public void Name_from_another_domain_or_an_odd_answer_is_never_looked_up(string identity) =>
+        // a user of a trusted domain can bind with a UPN; the same sAMAccountName here may be someone else
+        Assert.Null(DirectoryAuthenticator.SamAccountNameOf(identity, "CORP"));
+}

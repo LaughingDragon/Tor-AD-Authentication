@@ -114,14 +114,14 @@ public sealed partial class DirectoryAuthenticator : IDirectoryWriter
         string distinguishedName;
         try
         {
-            if (FindSelf(connection) is not var (_, dn))
+            if (FindSelf(connection, _options.NetBiosName) is not var (_, dn))
             {
                 return new DirectoryWriteResult(DirectoryWriteOutcome.Refused);
             }
 
             // the bind's own entry must be the Orchard user's linked account
-            var entry = ((SearchResponse)connection.SendRequest(new SearchRequest(dn, "(objectClass=user)", SearchScope.Base, "objectSid"))).Entries[0];
-            var sid = entry.Attributes["objectSid"]?.GetValues(typeof(byte[])) is [byte[] bytes, ..] ? Sid.ToText(bytes) : null;
+            var entries = ((SearchResponse)connection.SendRequest(new SearchRequest(dn, "(objectClass=user)", SearchScope.Base, "objectSid"))).Entries;
+            var sid = entries.Count == 1 && entries[0].Attributes["objectSid"]?.GetValues(typeof(byte[])) is [byte[] bytes, ..] ? Sid.ToText(bytes) : null;
             if (sid is null || !string.Equals(sid, expectedSid, StringComparison.OrdinalIgnoreCase))
             {
                 return new DirectoryWriteResult(DirectoryWriteOutcome.WrongAccount);

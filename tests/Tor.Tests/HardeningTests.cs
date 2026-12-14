@@ -391,6 +391,30 @@ public class HardeningTests
         return (before, after);
     }
 
+    [Theory]
+    [InlineData("alice")]
+    [InlineData("breakglass")]
+    public async Task A_login_post_that_is_not_a_form_never_reaches_Orchards_password_check(string userName)
+    {
+        // Orchard's model binding would read the name and password from the query string and check the password
+        // without Tor's throttle or log
+        var r = new Rig();
+        var http = new DefaultHttpContext();
+        http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.0.2.20");
+        http.Request.ContentType = "application/json";
+        http.Request.QueryString = new QueryString("?LoginForm.UserName=" + userName + "&LoginForm.Password=Pa55-word-never-logged%21");
+        var action = new ActionContext(http, new RouteData(), OrchardLoginPost());
+        var before = new ActionExecutingContext(action, [], new Dictionary<string, object?>(), new object());
+        var orchardRan = false;
+
+        await r.Filter().OnActionExecutionAsync(before, () => { orchardRan = true; return Task.FromResult(new ActionExecutedContext(action, [], new object())); });
+
+        Assert.False(orchardRan);
+        Assert.Equal("~/Login", Assert.IsType<LocalRedirectResult>(before.Result).Url);
+        Assert.Contains(r.Notifier.Messages, m => m.Message == "Invalid login attempt.");
+        Assert.Contains(r.Log.Messages, m => m.StartsWith("Sign-in failed: user=" + userName, StringComparison.Ordinal) && m.EndsWith("reason=refused", StringComparison.Ordinal));
+        Assert.DoesNotContain(r.Log.Messages, m => m.Contains("Pa55", StringComparison.Ordinal));
+    }
     [Fact]
     public async Task A_failed_break_glass_sign_in_looks_like_a_failed_directory_sign_in()
     {
