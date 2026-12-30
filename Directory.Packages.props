@@ -2,14 +2,14 @@
 <Project>
   <!-- Every package version is pinned here. Source: nuget.org only (nuget.config). -->
   <ItemGroup>
-    <PackageVersion Include="OrchardCore.Module.Targets" Version="3.0.1" />
-    <PackageVersion Include="OrchardCore.ContentManagement" Version="3.0.1" />
-    <PackageVersion Include="OrchardCore.DisplayManagement" Version="3.0.1" />
-    <PackageVersion Include="OrchardCore.Users.Core" Version="3.0.1" />
-    <PackageVersion Include="OrchardCore.Media.Core" Version="3.0.1" />
+    <PackageVersion Include="OrchardCore.Module.Targets" Version="3.0.2" />
+    <PackageVersion Include="OrchardCore.ContentManagement" Version="3.0.2" />
+    <PackageVersion Include="OrchardCore.DisplayManagement" Version="3.0.2" />
+    <PackageVersion Include="OrchardCore.Users.Core" Version="3.0.2" />
+    <PackageVersion Include="OrchardCore.Media.Core" Version="3.0.2" />
     <PackageVersion Include="OrchardCore.Media" Version="3.0.1" />
-    <PackageVersion Include="OrchardCore.AuditTrail.Abstractions" Version="3.0.1" />
-    <PackageVersion Include="OrchardCore.Workflows.Abstractions" Version="3.0.1" />
+    <PackageVersion Include="OrchardCore.AuditTrail.Abstractions" Version="3.0.2" />
+    <PackageVersion Include="OrchardCore.Workflows.Abstractions" Version="3.0.2" />
     <PackageVersion Include="System.DirectoryServices.Protocols" Version="10.0.16" />
   </ItemGroup>
 
@@ -19,7 +19,7 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <!-- Orchard's own login controller, for the side-by-side test of the directory sign-in (tests only) -->
-    <PackageVersion Include="OrchardCore.Users" Version="3.0.1" />
+    <PackageVersion Include="OrchardCore.Users" Version="3.0.2" />
   </ItemGroup>
 
   <!-- Transitive pins: SixLabors.ImageSharp comes with OrchardCore.Media (which asks for 3.1.11 or later) and is held
@@ -27,6 +27,6 @@
        reference. Pkcs is a patched version for a NuGet audit finding. -->
   <ItemGroup>
     <PackageVersion Include="SixLabors.ImageSharp" Version="3.2.1" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
 </Project>
